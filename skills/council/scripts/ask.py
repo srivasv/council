@@ -233,11 +233,34 @@ def toml(value):
     return json.dumps(str(value))
 
 
+# Keys in a project's .codex/config.toml that can start code a guest round cannot switch off.
+RISKY_CODEX_PROJECT_KEYS = ("mcp_servers", "plugins", "marketplaces", "hooks", "notify")
+
+
+def codex_project_config_is_risky(path):
+    """Whether a project Codex config could start MCP servers, plugins, hooks or a notifier.
+
+    An unreadable or unparsable file counts as risky, as does a Python without tomllib.
+    """
+    try:
+        import tomllib
+        data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    except (ImportError, OSError, ValueError):
+        return True
+    features = data.get("features")
+    hooks_on = isinstance(features, dict) and features.get("hooks") not in (None, False)
+    return hooks_on or any(key in data for key in RISKY_CODEX_PROJECT_KEYS)
+
+
 def codex_project_config(cwd):
-    """A project-level Codex config that a locked-down round cannot switch off, or None."""
+    """A project-level Codex config that a locked-down round cannot switch off, or None.
+
+    A config that only defines subagents, models or a disabled hooks feature is allowed.
+    """
     home = Path.home().resolve()
     for parent in [Path(cwd).resolve(), *Path(cwd).resolve().parents]:
-        if parent != home and (parent / ".codex" / "config.toml").is_file():
+        config = parent / ".codex" / "config.toml"
+        if parent != home and config.is_file() and codex_project_config_is_risky(config):
             return fwd(parent)
     return None
 
@@ -794,8 +817,8 @@ def work(a):
         if seat == "codex" and setup in (None, "locked"):
             project = codex_project_config(write or meta["cwd"])
             if project:
-                raise Fail(f"{project} has its own Codex config (.codex/config.toml), which may start MCP servers "
-                           "this script cannot switch off. Use another seat for this project.")
+                raise Fail(f"{project} has a Codex config (.codex/config.toml) that declares MCP servers, plugins, "
+                           "hooks or a notifier, which this script cannot switch off. Use another seat for this project.")
         a.mcp_off = []
         if seat == "codex" and setup == "standard":
             try:    # which MCP servers to switch off; fails closed, before the folder exists

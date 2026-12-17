@@ -18,6 +18,8 @@ with patch.object(sys, "path", sys.path.copy()):
     SPEC.loader.exec_module(ask)
 
 SEATS = ("codex", "gemini", "claude")
+RISKY_PROJECT_CONFIG = '[mcp_servers.demo]\ncommand = "demo"\n'
+SAFE_PROJECT_CONFIG = '[features]\nhooks = false\n\n[agents]\nenabled = true\n'
 SESSION = "12345678-1234-4567-8123-123456789abc"
 BRIEF = "# Work order\nReview the supplied brief.\n"
 ANSWER = "Reviewed the supplied brief.\n\nVERDICT: APPROVED\n"
@@ -514,10 +516,10 @@ class AskTests(unittest.TestCase):
         previous = self.meta(first)
         config = self.project / ".codex" / "config.toml"
         config.parent.mkdir()
-        config.write_text('model = "test-model"\n', encoding="utf-8")
+        config.write_text(RISKY_PROJECT_CONFIG, encoding="utf-8")
         run = self.root / "refused read"
         code, result = self.invoke("codex", cwd=child, extra=("--run-dir", str(run)))
-        message = f"{self.project.as_posix()} has its own Codex config"
+        message = f"{self.project.as_posix()} has a Codex config"
         self.assert_refused(code, result, message)
         self.assertEqual(list(run.glob("*")), [])
         code, result = self.invoke(extra=("--run-dir", first["run_dir"]))
@@ -525,14 +527,29 @@ class AskTests(unittest.TestCase):
         self.assertEqual(self.meta(first), previous)
         self.assertEqual(list(Path(first["run_dir"]).glob("r2-*")), [])
 
+    def test_codex_read_allows_project_config_without_mcp_plugins_or_hooks(self):
+        config = self.project / ".codex" / "config.toml"
+        config.parent.mkdir()
+        config.write_text(SAFE_PROJECT_CONFIG, encoding="utf-8")
+        code, result = self.invoke("codex")
+        self.assert_answer(code, result)
+
+    def test_codex_read_refuses_project_config_that_enables_hooks_or_cannot_be_parsed(self):
+        config = self.project / ".codex" / "config.toml"
+        config.parent.mkdir()
+        for text in ("[features]\nhooks = true\n", "notify = ['x']\n", "not = [valid toml"):
+            config.write_text(text, encoding="utf-8")
+            code, result = self.invoke("codex")
+            self.assert_refused(code, result, f"{self.project.as_posix()} has a Codex config")
+
     def test_codex_locked_write_refuses_project_config_without_creating_the_write_folder(self):
         owner = self.root / "separate project"
         config = owner / ".codex" / "config.toml"
         config.parent.mkdir(parents=True)
-        config.write_text('model = "test-model"\n', encoding="utf-8")
+        config.write_text(RISKY_PROJECT_CONFIG, encoding="utf-8")
         write = owner / "nested" / "new output"
         options = ("--locked", "--write", str(write))
-        message = f"{owner.as_posix()} has its own Codex config"
+        message = f"{owner.as_posix()} has a Codex config"
 
         run = self.root / "refused locked write"
         code, result = self.invoke("codex", extra=(*options, "--run-dir", str(run)))
@@ -554,9 +571,9 @@ class AskTests(unittest.TestCase):
         owner = self.home / "out"
         config = owner / ".codex" / "config.toml"
         config.parent.mkdir(parents=True)
-        config.write_text('model = "test-model"\n', encoding="utf-8")
+        config.write_text(RISKY_PROJECT_CONFIG, encoding="utf-8")
         code, result = self.invoke("codex", extra=("--locked", "--write", "auto"))
-        self.assert_refused(code, result, f"{owner.as_posix()} has its own Codex config")
+        self.assert_refused(code, result, f"{owner.as_posix()} has a Codex config")
         self.assertEqual(list(owner.iterdir()), [config.parent])
 
     def test_write_seats_apply_each_setup(self):
