@@ -642,6 +642,39 @@ class RunnerTests(unittest.TestCase):
         launches = [call for call in popen.call_args_list if call.kwargs.get("stdin") == subprocess.PIPE]
         self.assertEqual(launches[-1].kwargs["env"]["COUNCIL_GUEST"], "1")
 
+    def test_saved_review_effort_and_seat_model_apply_unless_the_call_names_them(self):
+        self.configure(review_effort="high", models={"gemini": {"model": "gemini-4-neon-medium"}})
+        _, codex, _, _ = self.invoke("claude")
+        self.assertEqual(codex["requested_effort"], "high")
+        _, explicit, _, _ = self.invoke("claude", extra=("--effort", "low"))
+        self.assertEqual(explicit["requested_effort"], "low")
+        _, gemini, _, _ = self.invoke("claude", extra=("--reviewer", "gemini"))
+        self.assertEqual((gemini["requested_model"], gemini["requested_effort"]), ("gemini-4-neon-high", None))
+        argv = self.argv_of(gemini)
+        self.assertEqual(argv[argv.index("--model") + 1], "gemini-4-neon-high")
+        self.assertNotIn("--effort", argv)
+
+    def test_saved_seat_model_is_used_for_builds_without_a_review_effort(self):
+        self.configure(review_effort="high", models={"codex": {"model": "saved-model"}})
+        build = ("--builder", "codex", "--unreviewed-spec", "--proof", "python -m unittest")
+        _, record, _, _ = self.invoke(mode="build", case="build", extra=build)
+        self.assertEqual((record["requested_model"], record["requested_effort"]), ("saved-model", None))
+
+    def test_setup_saves_seat_models_and_review_effort_without_changing_the_lineup(self):
+        before = runner.load_config()
+        code, output, error = self.run_main("setup", "--host", "claude", "--seat-model", "gemini=gemini-4-neon-medium",
+                                            "--review-effort", "high")
+        self.assertEqual(code, 0, error)
+        saved = runner.load_config()
+        self.assertEqual((saved["review_effort"], saved["models"]["gemini"]["model"]),
+                         ("high", "gemini-4-neon-medium"))
+        self.assertEqual(saved.get("seats"), before.get("seats"))
+        self.run_main("setup", "--host", "claude", "--review-effort", "inherit")
+        self.assertNotIn("review_effort", runner.load_config())
+        code, _, error = self.run_main("setup", "--host", "claude", "--seat-model", "nobody=x")
+        self.assertEqual(code, 1)
+        self.assertIn("--seat-model takes SEAT=MODEL", error)
+
     def test_gemini_gets_a_longer_default_timeout(self):
         with patch.object(runner, "execute", return_value=0) as launch:
             self.invoke(extra=("--reviewer", "gemini"))

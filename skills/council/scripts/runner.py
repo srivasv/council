@@ -587,6 +587,51 @@ def previous_record(path: Path, repo: Path, plan: Path, provider: str, mode: str
     return record
 
 
+REVIEW_EFFORTS = ("high", "xhigh")
+GEMINI_EFFORT_IDS = ("low", "medium", "high", "xhigh")
+GEMINI_EFFORT_SUFFIX = re.compile(r"-(?:low|medium|high|xhigh)$")
+
+
+def apply_saved_defaults(args, provider: str, config: dict) -> None:
+    """Fill model and effort from the saved setup when the call named none; explicit flags win.
+
+    Reviews and inspections use the saved review effort. Antigravity carries effort in the model id
+    (gemini-4-neon-medium), so a saved Gemini model has its suffix swapped instead of passing --effort.
+    """
+    models = config.get("models") if isinstance(config.get("models"), dict) else {}
+    seat = models.get(provider) if isinstance(models.get(provider), dict) else {}
+    saved_model = None if args.model else seat.get("model")
+    args.model = args.model or saved_model
+    if not args.effort:
+        review_effort = config.get("review_effort")
+        if args.mode in ("review", "inspect") and review_effort in REVIEW_EFFORTS:
+            args.effort = review_effort
+        else:
+            args.effort = seat.get("effort")
+    if provider == "gemini" and saved_model and args.effort in GEMINI_EFFORT_IDS:
+        args.model = GEMINI_EFFORT_SUFFIX.sub("", saved_model) + f"-{args.effort}"
+        args.effort = None
+
+
+def apply_preferences(config: dict, args) -> bool:
+    """Record per-seat models and the review effort from setup flags; True when anything changed."""
+    changed = False
+    for item in args.seat_model or []:
+        seat, _, model = item.partition("=")
+        if seat not in PROVIDERS or not model.strip():
+            raise RunError(f"--seat-model takes SEAT=MODEL with SEAT one of {', '.join(PROVIDERS)}; got '{item}'.")
+        models = config.setdefault("models", {})
+        models.setdefault(seat, {})["model"] = model.strip()
+        changed = True
+    if args.review_effort:
+        if args.review_effort == "inherit":
+            config.pop("review_effort", None)
+        else:
+            config["review_effort"] = args.review_effort
+        changed = True
+    return changed
+
+
 def run(args) -> int:
     repo = Path(args.repo).resolve(strict=True)
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=repo, capture_output=True, timeout=30)
@@ -628,6 +673,7 @@ def run(args) -> int:
         roles["reviewer" if args.mode == "review" else "inspector"] = provider
     if args.timeout is None:
         args.timeout = 1500 if provider == "gemini" else 600
+    apply_saved_defaults(args, provider, config)
     # Bind approval and the dispatched work order to the same captured bytes.
     plan_body = plan.read_bytes()
     if args.mode == "check":
@@ -892,6 +938,7 @@ def seats_report(host: str | None) -> dict:
 def save_setup(args) -> dict:
     guest = args.default_guest
     config = load_config(for_update=True)
+    preferences = apply_preferences(config, args)
     if args.windows_claude_login is not None:
         if args.windows_claude_login == "auto":
             config.pop("windows_claude_login", None)
@@ -902,6 +949,10 @@ def save_setup(args) -> dict:
             config.setdefault("version", 1)
             save_config(config)
             return config
+    if not guest and preferences and not args.seats and not args.build_connectors:
+        config.setdefault("version", 1)
+        save_config(config)
+        return config
     if not guest:
         raise RunError("setup needs --default-guest: another provider, or the host's own family for a "
                        "fresh copy of the same tool.")
@@ -954,6 +1005,10 @@ def main(argv=None) -> int:
     parser.add_argument("--build-connectors", choices=("on", "off"),
                         help="setup: whether a guest that builds gets the user's MCP servers and connectors.")
     parser.add_argument("--seats", help="setup: comma-separated providers that take part (default: installed).")
+    parser.add_argument("--seat-model", action="append", metavar="SEAT=MODEL",
+                        help="setup: save a model for a seat (repeatable). Explicit --model still wins.")
+    parser.add_argument("--review-effort", choices=(*REVIEW_EFFORTS, "inherit"),
+                        help="setup: effort for plan reviews and inspections; inherit uses each CLI's own setting.")
     parser.add_argument("--provider", choices=PROVIDERS)
     parser.add_argument("--repo", default=".")
     parser.add_argument("--plan", default="PLAN.md")
