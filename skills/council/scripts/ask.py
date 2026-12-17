@@ -292,6 +292,9 @@ def codex_round(a, meta, n, files):
             cmd += ["--disable", feature]
         if cfg.get("service_tier"):
             cmd += ["-c", f"service_tier={toml(cfg['service_tier'])}"]
+        # A regional account is only reachable through its own endpoint; without it the call is a 401.
+        if cfg.get("openai_base_url"):
+            cmd += ["-c", f"openai_base_url={toml(cfg['openai_base_url'])}"]
         win = (cfg.get("windows") or {}).get("sandbox") if isinstance(cfg.get("windows"), dict) else None
         if WINDOWS and win:
             cmd += ["-c", f"windows.sandbox={toml(win)}"]

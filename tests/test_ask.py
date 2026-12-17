@@ -922,6 +922,15 @@ class AskTests(unittest.TestCase):
                 argv = self.invocation_record()["argv"]
                 self.assertEqual(argv[argv.index(model_flag) + 1], model)
 
+    def test_isolated_codex_round_keeps_the_users_regional_endpoint(self):
+        (self.codex_home / "config.toml").write_text(
+            'openai_base_url = "https://us.api.example/v1"\n', encoding="utf-8")
+        code, result = self.invoke("codex")
+        self.assert_answer(code, result)
+        argv = self.invocation_record()["argv"]
+        self.assertIn("--ignore-user-config", argv)
+        self.assertIn('openai_base_url="https://us.api.example/v1"', option_values(argv, "-c"))
+
     def test_codex_user_config_fallback_reads_only_the_expected_sections(self):
         config = self.codex_home / "config.toml"
         config.write_text(
