@@ -2,6 +2,20 @@
 
 Date: 2026-12-01. Tests run in disposable fixtures; no production repository was built or modified by a live check. The record for the earlier two-provider release (2026-09-06) is in this file's history.
 
+## Fork changes on Linux, 2026-12-17
+
+Personal fork (see [FORK.md](FORK.md)). 164 automated tests pass (Python 3.13, Linux): the upstream suite with its guest-order expectations updated, plus new tests for the project Codex config check, saved seat models and review effort, the house-style preamble, rule files in review prompts, and the regional endpoint. Removing the Gemini suffix swap made its test fail; restoring it made it pass again.
+
+Live checks used the existing CLI accounts on one Linux VM (claude 2.1.351, codex-cli 0.177.4, agy 1.6.0), a scratch git repository whose `.codex/config.toml` defines only `[features] hooks = false` and `[agents]`, and a toy brief with no sensitive material.
+
+- **Connection check.** Claude and Gemini answered. Codex failed with a 401 because the user's Codex config sets a regional `openai_base_url` and `--ignore-user-config` dropped it. Isolated rounds now pass that one setting through; Codex then answered.
+- **Ask, read round.** Codex (`gpt-6.3-astra`, effort medium from its config), Gemini (`gemini-4-neon-medium`, reported by `agy`) and Claude as a Codex host's guest all identified the empty-list `ZeroDivisionError`. Each first-round brief began with the house-style preamble. The project's Codex config was accepted.
+- **Write round.** A Codex guest wrote inside its folder and was refused outside it (`Read-only file system`); the forbidden file did not appear.
+- **Plan review, plan stored outside the repository.** Codex (effort high, `gpt-6.3-astra`) and Gemini (`gemini-4-neon-high`, matching the observed model) each returned a validated APPROVED review. The prompts listed the project's `AGENTS.md`.
+- **Discovery.** Codex and `agy`, started as hosts, both listed the `council` skill through the shared symlink.
+
+Not exercised: builds and inspections through `runner.py`, the Live viewer, macOS and Windows.
+
 ## Automatic first use, 2026-12-14
 
 All 157 automated tests passed locally on Windows, including 75 runner, 50 Ask and 32 viewer tests. Coverage includes active and missing Windows sign-ins, explicit opt-outs, ambiguous login responses, saved reviewer choices, a single working provider and rechecking which providers work.
