@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime
+import glob
 import re
 import hashlib
 import json
@@ -587,6 +588,52 @@ def previous_record(path: Path, repo: Path, plan: Path, provider: str, mode: str
     return record
 
 
+RULE_FILES = ("AGENTS.md", "CLAUDE.md", "GEMINI.md")
+# Each entry is a list of alternative globs; the first that matches a file supplies the text.
+DEFAULT_PREAMBLE = [["~/.claude/plugins/cache/ponytail/ponytail/*/skills/ponytail/SKILL.md",
+                     "~/.codex/plugins/cache/ponytail/ponytail/*/skills/ponytail/SKILL.md"]]
+PREAMBLE_LIMIT = 12000
+
+
+def natural_key(path: Path) -> list:
+    """Sort key that orders version folders numerically (5.4.0 after 4.8.4, 10.0 after 9.0)."""
+    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", str(path))]
+
+
+def guest_preamble(config: dict) -> tuple[str, list[str]]:
+    """House-style text prepended to guest prompts, and warnings for entries that did not resolve.
+
+    Guests run without the user's plugins and hooks, so the style rules a user relies on are handed
+    over as plain text. A missing file warns and is skipped; it never fails the run.
+    """
+    entries = config.get("guest_preamble", DEFAULT_PREAMBLE)
+    texts, warnings = [], []
+    for entry in entries if isinstance(entries, list) else []:
+        patterns = [entry] if isinstance(entry, str) else list(entry)
+        found = next((sorted(map(Path, hits), key=natural_key)
+                      for hits in (glob.glob(os.path.expanduser(p)) for p in patterns) if hits), None)
+        if not found:
+            warnings.append(f"guest preamble not found: {patterns[0]}")
+            continue
+        body = found[-1].read_text(encoding="utf-8", errors="replace")
+        body = re.sub(r"\A---\n.*?\n---\n", "", body, count=1, flags=re.S)
+        texts.append(body.strip()[:PREAMBLE_LIMIT])
+    if not texts:
+        return "", warnings
+    return ("HOUSE STYLE (advisory; applies to code you write or review. The host's instructions and the "
+            "project's own rules win):\n" + "\n\n".join(texts) + "\n\n", warnings)
+
+
+def project_rule_files(repo: Path) -> str:
+    """Prompt section naming the project's own rule files, so a guest reads them as settled constraints."""
+    found = [repo / name for name in RULE_FILES if (repo / name).is_file()]
+    if not found:
+        return ""
+    paths = "\n".join(f"- {str(f).replace(chr(92), '/')}" for f in found)
+    return ("PROJECT RULES (read these first and treat them as settled constraints; follow any file they "
+            f"point to when it bears on the work):\n{paths}\n\n")
+
+
 REVIEW_EFFORTS = ("high", "xhigh")
 GEMINI_EFFORT_IDS = ("low", "medium", "high", "xhigh")
 GEMINI_EFFORT_SUFFIX = re.compile(r"-(?:low|medium|high|xhigh)$")
@@ -622,6 +669,9 @@ def apply_preferences(config: dict, args) -> bool:
             raise RunError(f"--seat-model takes SEAT=MODEL with SEAT one of {', '.join(PROVIDERS)}; got '{item}'.")
         models = config.setdefault("models", {})
         models.setdefault(seat, {})["model"] = model.strip()
+        changed = True
+    if args.guest_preamble:
+        config["guest_preamble"] = [] if args.guest_preamble == ["none"] else list(args.guest_preamble)
         changed = True
     if args.review_effort:
         if args.review_effort == "inherit":
@@ -749,7 +799,9 @@ def run(args) -> int:
                 instructions += "Begin with a short paragraph telling the host what changed and what passed.\n"
         if args.message:
             instructions += f"\nHost message: {args.message}\n"
-        prompt = instructions + f"\nPLAN PATH: {plan}\nPLAN SHA256: {record['plan_sha256']}\n"
+        preamble, preamble_warnings = guest_preamble(config)
+        record["warnings"] = [*record.get("warnings", []), *preamble_warnings]
+        prompt = preamble + project_rule_files(repo) + instructions + f"\nPLAN PATH: {plan}\nPLAN SHA256: {record['plan_sha256']}\n"
         prompt += "<plan>\n" + plan_body.decode("utf-8-sig") + "\n</plan>\n"
         if previous:
             prompt += "Check prior findings against this revision; do not relitigate resolved items without new evidence.\n"
@@ -1007,6 +1059,9 @@ def main(argv=None) -> int:
     parser.add_argument("--seats", help="setup: comma-separated providers that take part (default: installed).")
     parser.add_argument("--seat-model", action="append", metavar="SEAT=MODEL",
                         help="setup: save a model for a seat (repeatable). Explicit --model still wins.")
+    parser.add_argument("--guest-preamble", action="append", metavar="GLOB",
+                        help="setup: file(s) whose text is prepended to every guest prompt (repeatable; "
+                             "'none' turns the default off). The default is the Ponytail skill, if installed.")
     parser.add_argument("--review-effort", choices=(*REVIEW_EFFORTS, "inherit"),
                         help="setup: effort for plan reviews and inspections; inherit uses each CLI's own setting.")
     parser.add_argument("--provider", choices=PROVIDERS)

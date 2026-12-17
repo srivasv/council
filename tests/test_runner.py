@@ -92,6 +92,9 @@ else:
 class RunnerTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="claudex-test-")
+        patcher = patch.object(runner, "DEFAULT_PREAMBLE", [])    # never read the real machine
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
         self.repo = self.root / "repo with spaces"
@@ -674,6 +677,32 @@ class RunnerTests(unittest.TestCase):
         code, _, error = self.run_main("setup", "--host", "claude", "--seat-model", "nobody=x")
         self.assertEqual(code, 1)
         self.assertIn("--seat-model takes SEAT=MODEL", error)
+
+    def test_prompt_carries_the_house_style_and_the_project_rule_files(self):
+        style = self.root / "style" / "9.0" / "SKILL.md"
+        newer = self.root / "style" / "10.0" / "SKILL.md"
+        for path, text in ((style, "OLD STYLE"), (newer, "---\nname: x\n---\nNEWEST STYLE")):
+            path.parent.mkdir(parents=True)
+            path.write_text(text, encoding="utf-8")
+        (self.repo / "AGENTS.md").write_text("rules\n", encoding="utf-8")
+        self.configure(guest_preamble=[[str(self.root / "missing" / "*.md"), str(self.root / "style" / "*" / "SKILL.md")],
+                                       str(self.root / "gone" / "SKILL.md")])
+        code, record, path, _ = self.invoke()
+        self.assertEqual(code, 0, record)
+        prompt = (path.parent / "prompt.txt").read_text(encoding="utf-8")
+        self.assertIn("NEWEST STYLE", prompt)
+        self.assertNotIn("OLD STYLE", prompt)
+        self.assertNotIn("name: x", prompt)
+        self.assertIn(str(self.repo / "AGENTS.md"), prompt)
+        self.assertNotIn("CLAUDE.md", prompt)
+        self.assertEqual(record["warnings"], [f"guest preamble not found: {self.root / 'gone' / 'SKILL.md'}"])
+
+    def test_setup_can_turn_the_default_preamble_off(self):
+        self.run_main("setup", "--host", "claude", "--guest-preamble", "none")
+        self.assertEqual(runner.load_config()["guest_preamble"], [])
+        code, record, path, _ = self.invoke()
+        self.assertEqual(code, 0, record)
+        self.assertNotIn("HOUSE STYLE", (path.parent / "prompt.txt").read_text(encoding="utf-8"))
 
     def test_gemini_gets_a_longer_default_timeout(self):
         with patch.object(runner, "execute", return_value=0) as launch:

@@ -118,6 +118,9 @@ if case == 'exit':
 class AskTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="council ask test ")
+        patcher = patch.object(ask.plan_runner, "DEFAULT_PREAMBLE", [])    # never read the real machine
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
         self.project = self.root / "read project"
@@ -298,6 +301,20 @@ class AskTests(unittest.TestCase):
                     self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
                     self.assertIs(self.settings(argv)["disableAllHooks"], True)
                     self.assertEqual(launch["brief"], BRIEF)
+
+    def test_first_round_brief_gets_the_house_style_and_follow_ups_do_not(self):
+        style = self.root / "style.md"
+        style.write_text("---\nname: s\n---\nKEEP IT SMALL", encoding="utf-8")
+        self.configure(guest_preamble=[str(style)])
+        code, first = self.invoke("claude")
+        self.assert_answer(code, first)
+        brief = (Path(first["run_dir"]) / "r1-brief.md").read_text(encoding="utf-8")
+        self.assertTrue(brief.startswith("HOUSE STYLE"))
+        self.assertIn("KEEP IT SMALL", brief)
+        self.assertTrue(brief.endswith(BRIEF))
+        code, second = self.invoke(extra=("--run-dir", first["run_dir"]))
+        self.assert_answer(code, second)
+        self.assertEqual((Path(first["run_dir"]) / "r2-brief.md").read_text(encoding="utf-8"), BRIEF)
 
     def test_follow_up_in_each_seat_resumes_the_saved_session(self):
         followup = self.root / "next brief.md"

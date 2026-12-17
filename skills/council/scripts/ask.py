@@ -841,8 +841,11 @@ def work(a):
         n = len(meta["rounds"]) + 1
         files = {k: run_dir / f"r{n}-{v}" for k, v in
                  {"brief": "brief.md", "answer": "answer.md", "events": "events.jsonl", "stderr": "stderr.log"}.items()}
+        preamble, preamble_warnings = ("", [])
+        if n == 1:    # a continued conversation already has the house style
+            preamble, preamble_warnings = plan_runner.guest_preamble(CONFIG)
         if brief_src.resolve() != files["brief"].resolve():
-            shutil.copyfile(brief_src, files["brief"])
+            files["brief"].write_text(preamble + brief_src.read_text(encoding="utf-8"), encoding="utf-8")
         if files["answer"].exists():
             files["answer"].unlink()
 
@@ -888,7 +891,7 @@ def work(a):
         ok = not error
 
         # The conversation can go on only if this round confirmed its session id.
-        warning = r.get("warning")
+        warning = "; ".join(w for w in (r.get("warning"), *preamble_warnings) if w) or None
         verdict = read_verdict(answer_text) if ok else None
         new_session = r.get("session_id")
         if ok and prev_session and new_session != prev_session:
