@@ -23,7 +23,7 @@ import uuid
 
 
 PROVIDERS = ("claude", "codex", "gemini")
-GUEST_PREFERENCE = ("gemini", "codex", "claude")
+GUEST_PREFERENCE = ("codex", "gemini", "claude")
 # The Gemini family is reached through the Antigravity CLI, whose executable is `agy`.
 EXECUTABLE = {"claude": "claude", "codex": "codex", "gemini": "agy"}
 SEVERITIES = ("high", "medium", "low")

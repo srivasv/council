@@ -33,7 +33,7 @@ This only checks local availability and sign-in. When `needs_setup` is true, run
 python SCRIPTS/ask.py --check --host <host>
 ```
 
-The check saves which tools answered. Report the result briefly and continue with `default_guest` when `needs_setup` is false. No setup questions or flags are required. Council honors a saved choice first. Otherwise it selects a working guest outside the host family, preferring Gemini, then Codex, then Claude. Builders start with connectors off unless the user already chose otherwise.
+The check saves which tools answered. Report the result briefly and continue with `default_guest` when `needs_setup` is false. No setup questions or flags are required. Council honors a saved choice first. Otherwise it selects a working guest outside the host family, preferring Codex, then Gemini, then Claude. Builders start with connectors off unless the user already chose otherwise.
 
 If no CLI answers, explain which tools need installation or sign-in and stop before sending a task. If an explicit choice is unavailable, report the issue and let the user choose another. Do not retry a failed task through a different provider.
 
@@ -181,4 +181,4 @@ Guests still do not see each other's answers unless you put them in a brief, and
 - `seats/`: one card per seat, with what it can and cannot do, what a brief to it needs, and what was verified live.
 - `levels/`: back and forth, hand-off, loop. Read one only when you go past an Ask.
 - `references/`: the plan-bound runner's commands, limits and compatibility notes.
-- `formats/`: the glossary and decision-record formats the Loop uses.
+

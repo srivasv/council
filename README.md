@@ -15,6 +15,8 @@ A blind second opinion, a back and forth, a build it does while yours checks, or
 
 </div>
 
+> **Personal fork of [chaseai-yt/council](https://github.com/chaseai-yt/council)** (MIT). Changes from upstream: Codex is the first automatic guest; the old aliases, `legacy/` and `formats/` are removed so Council does not collide with other grilling, review and domain-modeling skills; a project `.codex/config.toml` is refused only when it could start MCP servers or hooks; `setup` can save a per-seat model, a review effort and a guest preamble; guest briefs list the project's rule files; Loop plan files default to `~/.council/plans/`. See [FORK.md](FORK.md).
+
 > **Claudex Loop is now Council.** The old commands still work. Council detects your available tools, picks a reviewer automatically and honors any guest you name.
 
 ## Why another model family
@@ -123,8 +125,6 @@ Keep `claudex-loop@claudex-loop` in the install command. The marketplace and plu
 
 **[Download the Council skill ZIP](https://github.com/chaseai-yt/council/releases/latest/download/council.zip)** for a standalone install. Extract it and copy the entire `council` folder into `~/.agents/skills/` for Codex or Antigravity, or `~/.claude/skills/` for Claude Code. Start a new session and ask for a second opinion.
 
-To include the older command aliases, clone this repository and copy all skill directories together. The aliases share the scripts inside `council`.
-
 ```bash
 # macOS / Linux — run from this repository
 mkdir -p ~/.agents/skills ~/.claude/skills
@@ -139,13 +139,13 @@ Copy-Item -Recurse -Force skills\* "$env:USERPROFILE\.agents\skills\"
 Copy-Item -Recurse -Force skills\* "$env:USERPROFILE\.claude\skills\"
 ```
 
-Open a new session to pick up the skills: `/council` in Claude Code, `$council` in Codex. Updates are `git pull` and re-copy. To install **only Claudex Route**, the standalone model-routing note, copy `skills/claudex-route/` alone.
+Open a new session to pick up the skills: `/council` in Claude Code, `$council` in Codex. Updates are `git pull` and re-copy (or symlink the folder, see below).
 
 ### First use
 
 Ask for a second opinion or a Loop. Council checks which tools are installed and signed in. The first time it needs to pick a reviewer, it sends each available tool a tiny connection test that can use model quota. The test uses no project material and creates no chat rooms. If you name a guest, Council calls it directly.
 
-Council saves the results in `~/.council/config.json` and chooses a working guest outside your host family. The automatic order is Gemini, Codex, then Claude. A saved reviewer takes precedence. Connectors stay off for new users unless explicitly enabled.
+Council saves the results in `~/.council/config.json` and chooses a working guest outside your host family. The automatic order is Codex, Gemini, then Claude. A saved reviewer takes precedence. Connectors stay off for new users unless explicitly enabled.
 
 **Windows** users with a native Claude Code installation need no extra flag. If the CLI reports that it is signed out and the desktop app missed the Windows user's existing Claude login, Council tries that login for Claude Code only. [How to disable or override this behavior](skills/council/seats/claude.md#windows-sign-in).
 
@@ -196,8 +196,6 @@ The free-form runner used by Ask and Back and forth also reports a last-line `VE
 | [`skills/council/scripts/ask.py`](skills/council/scripts/ask.py) | Free-form runner: one brief to one guest, follow-up rounds, a folder of its own for builds |
 | [`skills/council/scripts/runner.py`](skills/council/scripts/runner.py) | Plan-bound runner: `review`, `build`, `inspect`, `check`, plus `seats` and `setup` |
 | [`skills/council/references/`](skills/council/references/runtime.md) | Commands, permission boundaries and compatibility for the plan-bound runner |
-| `skills/claudex-loop`, `codex-review`, `codex-build` | Aliases that keep the old commands working |
-| [`skills/claudex-route`](skills/claudex-route/SKILL.md) | Standalone model-routing note; no dependencies |
 
 ## Development and verification
 
@@ -211,7 +209,7 @@ CI runs on Windows, macOS and Linux. The tests drive both runners against fake C
 
 ## History and credits
 
-This repository was previously `grill-me-codex`, `crucible` and `claudex-loop`; GitHub redirects still work, and the original interview skills remain in [legacy/](legacy/). The first reported end-to-end run of the loop produced 55 findings over five rounds; it is an illustrative run, not a controlled benchmark of model pairings.
+This repository was previously `grill-me-codex`, `crucible` and `claudex-loop`. The first reported end-to-end run of the loop produced 55 findings over five rounds; it is an illustrative run, not a controlled benchmark of model pairings.
 
 - Legacy interview skills: © [Matt Pocock](https://github.com/mattpocock/skills), MIT; see their third-party notices.
 - Codex-as-builder pattern adapted from [Peter Steinberger](https://github.com/steipete/agent-scripts).

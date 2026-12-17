@@ -642,13 +642,6 @@ class RunnerTests(unittest.TestCase):
         launches = [call for call in popen.call_args_list if call.kwargs.get("stdin") == subprocess.PIPE]
         self.assertEqual(launches[-1].kwargs["env"]["COUNCIL_GUEST"], "1")
 
-    def test_old_runner_path_forwards_to_the_moved_runner(self):
-        stub = ROOT / "skills/claudex-loop/scripts/runner.py"
-        result = subprocess.run([sys.executable, str(stub), "roles", "--host", "claude"],
-                                capture_output=True, text=True, env={**os.environ, "COUNCIL_HOME": str(self.home)})
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout)["reviewer"], "codex")
-
     def test_gemini_gets_a_longer_default_timeout(self):
         with patch.object(runner, "execute", return_value=0) as launch:
             self.invoke(extra=("--reviewer", "gemini"))
@@ -805,7 +798,7 @@ class RunnerTests(unittest.TestCase):
         config = {"checked": {p:{"works":True} for p in runner.PROVIDERS}}
         self.assertEqual(runner.saved_guest(config, "codex"), "gemini")
         self.assertEqual(runner.saved_guest(config, "gemini"), "codex")
-        self.assertEqual(runner.saved_guest(config, "claude"), "gemini")
+        self.assertEqual(runner.saved_guest(config, "claude"), "codex")
         roles = runner.resolve_roles("codex", config=config)
         self.assertEqual((roles["reviewer"], roles["inspector"]), ("gemini", "claude"))
         self.assertNotIn("default_guest", config)
@@ -884,8 +877,8 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(set(report["seats"]), set(runner.PROVIDERS))
         self.assertTrue(all(seat["installed"] and seat["signed_in"] and seat["version"] == "fake-cli 1.0"
                             for seat in report["seats"].values()))
-        self.assertEqual((report["needs_setup"], report["suggested_default_guest"]), (True, "gemini"))
-        self.assertEqual(report["usable_guests"], ["gemini", "codex"])
+        self.assertEqual((report["needs_setup"], report["suggested_default_guest"]), (True, "codex"))
+        self.assertEqual(report["usable_guests"], ["codex", "gemini"])
         code, output, _ = self.run_main("seats", "--host", "claude", env={"FAKE_SIGNED_OUT": "1"})
         report = json.loads(output)
         self.assertEqual((report["suggested_default_guest"], report["usable_guests"]), (None, []))

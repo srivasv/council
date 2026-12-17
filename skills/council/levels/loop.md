@@ -100,7 +100,7 @@ Maintain a short visible decision map, in two tiers: decisions that are costly t
 
 Ask only about unresolved decisions that change the outcome. For each consequential question give your recommendation (one answer, committed), why it matters, and the cost of guessing wrong. Ask dependent questions one at a time; batch independent and cheap ones with your defaults. If the code can answer, inspect it instead. Offer "accept all remaining recommendations" when a long list would slow the user down, and mark decisions locked that way in the plan.
 
-Respect existing glossary definitions and resolve ambiguous domain language. Maintain glossary-only context lazily using [CONTEXT-FORMAT.md](../formats/CONTEXT-FORMAT.md). Record a decision only for expensive-to-reverse, non-obvious trade-offs using [ADR-FORMAT.md](../formats/ADR-FORMAT.md).
+Respect existing glossary definitions and resolve ambiguous domain language. When the user wants to be grilled, use the `grilling` skill if it is installed. Maintain a glossary and record decisions with the `domain-modeling` skill when it is installed, and follow the project's own decision folder if it has one. Record a decision only for expensive-to-reverse, non-obvious trade-offs.
 
 Write the resolved `PLAN_FILE` with:
 

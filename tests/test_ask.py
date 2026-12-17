@@ -704,7 +704,7 @@ class AskTests(unittest.TestCase):
         code, report = self.invoke(extra=("--check", "--host", "claude"))
         self.assertEqual(code, 0)
         self.assertEqual([report["seats"][p]["works"] for p in SEATS], [True, True, True])
-        self.assertEqual(report["suggested_default_guest"], "gemini")
+        self.assertEqual(report["suggested_default_guest"], "codex")
         self.assertEqual(len(report["summary"]), 3)
         self.assertTrue(all(": working" in line for line in report["summary"]), report["summary"])
         config = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
@@ -838,7 +838,7 @@ class AskTests(unittest.TestCase):
             with patch.object(ask.plan_runner, "seats_report", wraps=ask.plan_runner.seats_report) as discover:
                 code, result = self.invoke(extra=("--host", "claude", *extra))
                 self.assert_answer(code, result)
-                self.assertEqual(result["seat"], "gemini")
+                self.assertEqual(result["seat"], "codex")
                 again, second = self.invoke(extra=("--host", "claude", "--run-dir", result["run_dir"]))
                 self.assert_answer(again, second)
                 self.assertEqual(second["seat"], result["seat"])
