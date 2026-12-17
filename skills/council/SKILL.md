@@ -1,6 +1,6 @@
 ---
 name: council
-description: "Bring an agent from another model family (OpenAI Codex, Gemini through Antigravity, or Claude) into the task at hand: a blind second opinion, a back and forth, a build it does while the host checks, or the full plan, review, build and cold-check loop. Works from Claude Code, Codex or Antigravity. Use for \"get a second opinion from Codex\", \"have Gemini take a look\", \"ask another model\", \"have Gemini do one too\", \"go back and forth with Codex on this\", \"have Codex build this\", \"ask both\", \"council this\", \"/council\", \"/council loop\", \"/council live\", and the legacy \"claudex this\" and \"/claudex-loop\". With only one tool installed, the guest is a fresh copy of the same one. Not for trivial edits."
+description: "Bring an agent from another model family (OpenAI Codex, Gemini through Antigravity, or Claude) into the task at hand: a blind second opinion, a back and forth, a build it does while the host checks, or the full plan, review, build and cold-check loop. Works from Claude Code, Codex or Antigravity. Use for \"get a second opinion from Codex\", \"have Gemini take a look\", \"ask another model\", \"have Gemini do one too\", \"go back and forth with Codex on this\", \"have Codex build this\", \"ask both\", \"council this\", \"/council\", \"/council loop\", and \"/council live\". With only one tool installed, the guest is a fresh copy of the same one. Not for trivial edits, explicit /codex:* plugin commands, or single-model persona panels."
 ---
 
 # Council
@@ -36,6 +36,8 @@ python SCRIPTS/ask.py --check --host <host>
 The check saves which tools answered. Report the result briefly and continue with `default_guest` when `needs_setup` is false. No setup questions or flags are required. Council honors a saved choice first. Otherwise it selects a working guest outside the host family, preferring Codex, then Gemini, then Claude. Builders start with connectors off unless the user already chose otherwise.
 
 If no CLI answers, explain which tools need installation or sign-in and stop before sending a task. If an explicit choice is unavailable, report the issue and let the user choose another. Do not retry a failed task through a different provider.
+
+**Saved preferences** live in `~/.council/config.json` and are set with `runner.py setup --host <host>`: `--seat-model SEAT=MODEL` (for example `gemini=gemini-4-neon-medium`), `--review-effort high|xhigh|inherit` for plan reviews and inspections, and `--guest-preamble GLOB` (or `none`) for house-style text prepended to a guest's first prompt. Guests run without the user's plugins and hooks, so the preamble is how a rule set such as Ponytail's reaches them; by default it is the installed Ponytail skill when one is found. A model or effort named on a call always wins. Antigravity carries effort in the model id, so a review swaps the saved id's suffix instead of passing `--effort`.
 
 **Changing a preference is optional.** If the user wants a specific default, save it with the command below. Omit `--build-connectors` to preserve the current setting. Only turn it on when the user has chosen to give an unattended builder access to their own connectors, skills and hooks.
 
@@ -83,6 +85,7 @@ Typed forms are few on purpose: `/council` alone means "recommend who to bring i
    - who is asking and what the thing is for, in two or three lines;
    - what to read: the folder and the files to start from, as full paths. `codex` can search and read git history itself; `claude` can search but has no shell; `gemini` can only open files by path, so list them and paste in any diff or command output it needs;
    - what is already settled, so it does not relitigate it;
+   - the project's rule files: list the root `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` that exist, plus any file they point to that bears on the work, by full path, as settled constraints. A `claude` guest runs in safe mode and skips `CLAUDE.md`, and `gemini` opens only the paths it is given, so a guest sees a project's rules only when the brief names them;
    - what you want back and in what shape, and to mark what it checked against what it is guessing.
 
    **Keep it blind.** Do not put your own answer, your leaning, or another guest's answer in a first-round brief. An agent shown a conclusion tends to agree with it, and then the second opinion is worth little. The exception is when the user asks for a review of your answer; then say plainly that it is a review.
@@ -167,6 +170,7 @@ Guests still do not see each other's answers unless you put them in a brief, and
 - **Read-only is set by the tool, never by asking.** The scripts do it. If a guest needs more than reading, that is a Hand-off, with its rules.
 - **The write-folder limit covers the guest's file tools and shell, not its connectors.** A connector or MCP server acts wherever it acts. So when a write round has the user's own setup, write the brief with that in mind: say what the job is and what it is not, and never ask a guest to send, post, publish, pay or delete.
 - **`--allow` is for the few things that stay off**, each needing the user's OK in this conversation, named for what it is. The seat cards say what each one opens up.
+- **Keep sensitive material out of briefs.** A guest is an outbound model call, and read rounds can search the web. Never paste patient data, customer data, credentials or private report text into a brief; point to code, schemas and docs instead. When a project's own rules limit what a guest may see, follow them.
 - **A guest never commits, pushes, posts, sends or deletes.** Those stay with you and with what the user has authorized.
 - **Only you write the shared files** (the plan, the log, anything merged into the project). Guests write in their own folder.
 - **Every loop has a cap** and ends at it. When the cap is hit without agreement, list the open points with both positions. Never report agreement that did not happen.

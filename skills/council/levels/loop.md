@@ -51,8 +51,8 @@ Read [the runtime reference](../references/runtime.md) before launching a CLI. R
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `PLAN_FILE` / `plan` | `PLAN.md` | Plan path used throughout, including the build handoff |
-| `LOG_FILE` / `log` | `PLAN-REVIEW-LOG.md` | Append-only transcript |
+| `PLAN_FILE` / `plan` | `~/.council/plans/ROOM/PLAN.md` | Plan path used throughout, including the build handoff. ROOM is the room id for this task. Kept outside the checkout so nothing lands in the project; pass `plan=PATH` to keep it in the repo |
+| `LOG_FILE` / `log` | `~/.council/plans/ROOM/PLAN-REVIEW-LOG.md` | Append-only transcript, next to the plan |
 | `rounds` / `MAX_ROUNDS` | `5` | Maximum completed plan-review rounds |
 | `reviewer` | saved or automatic guest | Seat that reviews the plan |
 | `builder` | host | Seat implementing the plan |
